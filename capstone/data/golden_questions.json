@@ -1,0 +1,8 @@
+[
+  {"question": "What is the minimum password length?", "requirement": "REQ-001"},
+  {"question": "After how many failed sign-in attempts is the account locked?", "requirement": "REQ-002"},
+  {"question": "When does a password reset link expire?", "requirement": "REQ-003"},
+  {"question": "How large can each attachment file be?", "requirement": "REQ-005"},
+  {"question": "How fast must a High priority ticket receive a first reply?", "requirement": "REQ-006"},
+  {"question": "How long are audit records kept?", "requirement": "REQ-008"}
+]

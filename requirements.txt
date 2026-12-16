@@ -1,0 +1,13 @@
+# Pinned to the versions the tests were run with (Python 3.12 or newer).
+ollama==0.6.5
+openai==3.71.0
+langchain==1.7.0
+langchain-core==1.9.5
+langchain-ollama==1.2.0
+langchain-text-splitters==1.2.0
+langgraph==1.3.3
+pydantic==2.14.4
+pypdf==7.4.0
+numpy==2.5.5
+httpx==0.29.0
+pytest==9.2.0

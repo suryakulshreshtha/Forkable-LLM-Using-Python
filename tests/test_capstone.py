@@ -1,0 +1,68 @@
+"""End-to-end: the whole assistant, running against the stand-in server."""
+import json
+
+import pytest
+
+from capstone import app
+from forkllm import verify
+from forkllm.client import SetupError
+
+
+@pytest.fixture(autouse=True)
+def output_in_temp_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "OUTPUT", tmp_path / "output")
+    monkeypatch.setattr(verify, "OUTPUT", tmp_path / "output")
+
+
+def test_build_leaves_finished_files(fake):
+    app.main(["build"])
+    out = app.OUTPUT
+    assert "Build report" in (out / "build-report.md").read_text(encoding="utf-8")
+    assert json.loads((out / "test_cases_REQ-001.json").read_text(encoding="utf-8"))["cases"]
+    assert (out / "test_cases_REQ-002.md").exists()
+    assert list(out.glob("index-sample_spec-*.json"))
+    assert fake.sent("/api/create")[0]["model"] == "qa-buddy"
+
+
+def test_ask_streams_with_sources(fake, capsys):
+    app.main(["ask", "When does a password reset link expire?"])
+    printed = capsys.readouterr().out
+    assert "Sources: sample_spec.md#" in printed
+
+
+def test_index_is_reused(fake):
+    app.main(["index"])
+    before = len(fake.sent("/api/embed"))
+    app.main(["eval"])
+    new_inputs = [t for body in fake.sent("/api/embed")[before:] for t in body["input"]]
+    assert new_inputs and all(t.startswith("task: search result") for t in new_inputs)
+
+
+def test_agent_command(fake, capsys):
+    app.main(["agent", "Show REQ-007"])
+    assert "7 days" in capsys.readouterr().out
+
+
+def test_your_own_spec(fake, tmp_path):
+    spec = tmp_path / "mine.md"
+    spec.write_text("## REQ-010 Export\nA user can export 100 rows.\n", encoding="utf-8")
+    app.main(["--spec", str(spec), "tests", "req-010"])
+    assert (app.OUTPUT / "test_cases_REQ-010.md").exists()
+
+
+def test_unknown_requirement(fake):
+    with pytest.raises(SetupError, match="Available"):
+        app.main(["tests", "REQ-999"])
+
+
+def test_missing_model_is_explained(fake):
+    fake.models = []
+    with pytest.raises(SetupError, match="ollama pull ministral-3:3b"):
+        app.main(["ask", "anything"])
+
+
+def test_verify_runs_every_check(fake):
+    results = verify.run_checks()
+    assert len(results) == 11
+    assert not [r for r in results if r[1] == "FAIL"], results
+    assert verify.write_report(results).exists()

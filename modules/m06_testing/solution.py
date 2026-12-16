@@ -1,13 +1,23 @@
 """Module 06: checks for output that changes from run to run."""
 from __future__ import annotations
 
+import json
+import math
 import re
 from collections.abc import Callable
 
-from forkllm.schemas import TestSuite
+from langchain_core.prompts import ChatPromptTemplate
+
+from forkllm.schemas import Judgement, TestSuite
 
 _NUMBER = re.compile(r"\d+")
 _REQUIREMENT_ID = re.compile(r"REQ-\d+")
+
+JUDGE_SYSTEM = (
+    "You are a strict grader. Judge the answer ONLY against the context below. "
+    "If the answer states anything the context does not support, it is not grounded. "
+    "Reply with JSON that matches this schema:\n{schema}"
+)
 
 
 def validate_suite(suite: TestSuite, requirement_text: str) -> list[str]:
@@ -41,14 +51,46 @@ def unsupported_numbers(answer: str, context: str) -> list[str]:
     return sorted({n for n in answer_numbers if n not in known}, key=int)
 
 
+def _first_relevant_rank(item: dict, retrieve: Callable[[str], list[str]]) -> int | None:
+    """1-based position of the first retrieved chunk that belongs to the wanted requirement."""
+    chunks = retrieve(item["question"])
+    return next((i for i, chunk in enumerate(chunks, start=1) if item["requirement"] in chunk), None)
+
+
 def retrieval_hit_rate(golden: list[dict], retrieve: Callable[[str], list[str]]) -> float:
-    """Share of questions whose expected requirement id appears in the retrieved text."""
+    """Share of questions whose expected requirement id appears anywhere in the retrieved text."""
     if not golden:
         raise ValueError("The golden set is empty.")
-    hits = sum(
-        any(item["requirement"] in chunk for chunk in retrieve(item["question"])) for item in golden
-    )
+    hits = sum(_first_relevant_rank(item, retrieve) is not None for item in golden)
     return hits / len(golden)
+
+
+def mean_reciprocal_rank(golden: list[dict], retrieve: Callable[[str], list[str]]) -> float:
+    """Reward putting the right chunk near the top: credit 1/rank, averaged over questions."""
+    if not golden:
+        raise ValueError("The golden set is empty.")
+    total = sum(1.0 / rank for item in golden if (rank := _first_relevant_rank(item, retrieve)))
+    return total / len(golden)
+
+
+def ndcg(golden: list[dict], retrieve: Callable[[str], list[str]]) -> float:
+    """Like MRR but with a gentler log discount. One relevant item per question, so ideal is 1."""
+    if not golden:
+        raise ValueError("The golden set is empty.")
+    total = sum(1.0 / math.log2(rank + 1) for item in golden if (rank := _first_relevant_rank(item, retrieve)))
+    return total / len(golden)
+
+
+def judge_answer(llm, question: str, answer: str, context: str) -> Judgement:
+    """LLM as a judge: grade one answer against its context, as a typed verdict.
+
+    The judge is itself a model, so treat its score as a signal, not a final word.
+    """
+    prompt = ChatPromptTemplate.from_messages(
+        [(("system"), JUDGE_SYSTEM), ("human", "Context:\n{context}\n\nQuestion: {question}\n\nAnswer: {answer}")]
+    ).partial(schema=json.dumps(Judgement.model_json_schema()))
+    chain = prompt | llm.with_structured_output(Judgement, method="json_schema")
+    return chain.invoke({"question": question, "answer": answer, "context": context})
 
 
 def main() -> None:

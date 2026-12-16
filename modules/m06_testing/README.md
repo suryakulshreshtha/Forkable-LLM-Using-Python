@@ -19,8 +19,9 @@ Ordinary tests expect one exact answer. Model output varies, so test in layers.
 | 🔌 Wiring | Are the right requests sent? | No, use a stand-in | `tests/` |
 | 🧱 Shape | Does the reply match the schema? | Yes | Pydantic |
 | 📏 Rules | Are required properties present? | Yes | `validate_suite` |
-| 🔎 Retrieval | Was the right chunk found? | Embeddings | `retrieval_hit_rate` |
+| 🔎 Retrieval | Was the right chunk found, and near the top? | Embeddings | `retrieval_hit_rate`, `mean_reciprocal_rank`, `ndcg` |
 | 👻 Grounding | Any invented values? | Yes | `unsupported_numbers` |
+| ⚖️ Judge | Is the answer grounded and relevant? | Yes | `judge_answer` |
 | 🧑 Review | Is it actually good? | Yes | A person |
 
 ```mermaid
@@ -39,13 +40,23 @@ flowchart BT
 
 ### 🥇 Golden set
 
-[`golden_questions.json`](../../capstone/data/golden_questions.json) lists questions with the requirement that should be found:
+[`golden_questions.json`](../../capstone/data/golden_questions.json) lists questions with the requirement that should be found. Three metrics score the same retrieval, from lenient to strict about rank:
 
-```text
-hit rate = questions whose requirement was retrieved / all questions
-```
+| Metric | Asks | Formula (one relevant chunk per question) |
+|---|---|---|
+| Hit rate | Did the right chunk appear at all? | hits ÷ questions |
+| MRR | How near the top was it? | mean of 1 ÷ rank |
+| nDCG | Same idea, gentler discount | mean of 1 ÷ log₂(rank + 1) |
+
+A perfect top-1 result scores 1.0 on all three; a right answer buried lower pulls MRR and nDCG down while hit rate stays at 100%. Run them with `python run.py capstone eval`.
 
 ⚠️ The sample set is tiny. It demonstrates the method; it does not prove quality.
+
+### ⚖️ LLM as a judge
+
+A second model can grade an answer against the context it was given. `judge_answer` returns a typed [`Judgement`](../../forkllm/schemas.py) (grounded, relevant, score 1–5, reason), using the same structured-output trick as [module 3](../m03_langchain/README.md). Try it with `python run.py capstone judge "..."`.
+
+⚠️ The judge is a model too, so its score is a signal, not proof. Spot-check it against human review.
 
 ### 🧪 The stand-in server
 
@@ -58,10 +69,14 @@ hit rate = questions whose requirement was retrieved / all questions
 | 1 | `validate_suite` |
 | 2 | `unsupported_numbers` |
 | 3 | `retrieval_hit_rate` |
+| 4 | `mean_reciprocal_rank` |
+| 5 | `ndcg` |
+| 6 | `judge_answer` |
 
 ```bash
 python run.py check 6
 python run.py capstone eval
+python run.py capstone judge "When does a password reset link expire?"
 ```
 
 ## ⚠️ Pitfalls
@@ -82,6 +97,12 @@ python run.py capstone eval
 
 **3. Can a number check prove an answer is correct?**
 <details><summary>Answer</summary>No. It only catches values that are not in the source.</details>
+
+**4. Hit rate is 100% but MRR is 0.6. What does that tell you?**
+<details><summary>Answer</summary>The right chunk is being retrieved, but often not first. Re-ranking or better chunking would help.</details>
+
+**5. Why not trust the LLM judge's score on its own?**
+<details><summary>Answer</summary>The judge is another model and can be wrong. Use it as a signal and confirm with human review.</details>
 
 ## 🎤 Interview prompts
 

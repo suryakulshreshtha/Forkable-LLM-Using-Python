@@ -25,8 +25,9 @@
 | `python run.py capstone ask "..."` | Answer from the spec, with sources |
 | `python run.py capstone tests REQ-003` | Draft and check test cases |
 | `python run.py capstone agent "..."` | Answer using tools |
+| `python run.py capstone judge "..."` | Answer, then grade it (grounded, relevant, score) |
 | `python run.py capstone chat` | Keep asking. Type `exit` to leave |
-| `python run.py capstone eval` | Retrieval hit rate |
+| `python run.py capstone eval` | Retrieval hit rate, MRR and nDCG |
 | `python run.py capstone index` | Rebuild the search index |
 | `python run.py capstone --spec my.pdf ask "..."` | Use your own document |
 

@@ -1,3 +1,6 @@
+import json
+import math
+
 import pytest
 
 from forkllm.loader import load
@@ -39,3 +42,29 @@ def test_hit_rate(part):
     assert part.retrieval_hit_rate(golden, lambda q: ["REQ-001 text"]) == 0.5
     with pytest.raises(ValueError):
         part.retrieval_hit_rate([], lambda q: [])
+
+
+def test_mrr_and_ndcg_reward_higher_ranks(part):
+    golden = [{"question": "a", "requirement": "REQ-001"}, {"question": "b", "requirement": "REQ-002"}]
+    # REQ-001 is second for "a"; REQ-002 is never retrieved for "b".
+    retrieve = lambda q: ["REQ-009 x", "REQ-001 y"] if q == "a" else ["REQ-003 z"]
+    assert part.mean_reciprocal_rank(golden, retrieve) == pytest.approx((0.5 + 0.0) / 2)
+    assert part.ndcg(golden, retrieve) == pytest.approx((1 / math.log2(3) + 0.0) / 2)
+    # A perfect top-1 result scores 1.0 on both.
+    perfect = lambda q: [f"{item['requirement']} text" for item in golden if item["question"] == q]
+    assert part.mean_reciprocal_rank(golden, perfect) == 1.0
+    assert part.ndcg(golden, perfect) == 1.0
+    for metric in (part.mean_reciprocal_rank, part.ndcg):
+        with pytest.raises(ValueError):
+            metric([], lambda q: [])
+
+
+def test_llm_as_judge_returns_a_typed_verdict(part, fake, settings):
+    fake.scripted.append(
+        {"content": json.dumps({"grounded": True, "relevant": True, "score": 5, "reason": "Matches the context."})}
+    )
+    llm = load("m03_langchain").make_llm(settings)
+    verdict = part.judge_answer(llm, "When does it expire?", "After 30 minutes.", "The link expires after 30 minutes.")
+    assert verdict.score == 5
+    assert verdict.grounded is True
+    assert isinstance(fake.sent("/api/chat")[0]["format"], dict), "the judge must request a JSON schema"

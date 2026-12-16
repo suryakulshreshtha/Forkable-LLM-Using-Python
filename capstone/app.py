@@ -108,12 +108,38 @@ class Assistant:
         agent = tools_module.build_agent(self.llm(), tools_module.make_tools(self.requirements()))
         return tools_module.ask_agent(agent, question)
 
-    def evaluate(self, golden_file: Path) -> float:
+    def answer_text(self, question: str) -> tuple[str, str]:
+        """Answer without streaming to the screen; return (answer, context)."""
+        chunks = self.rag.retrieve(self.store(), question, 3)
+        if not chunks:
+            return self.rag.NO_ANSWER, ""
+        persona = load("m01_ollama_basics").SYSTEM_PROMPT
+        messages = self.rag.build_messages(question, chunks, persona)
+        options = {"temperature": self.settings.temperature, "num_ctx": self.settings.num_ctx}
+        stream = load("m02_python_access").stream_library(self.client, self.settings.chat_model, messages, options)
+        context = " ".join(chunk.page_content for chunk in chunks)
+        return "".join(stream), context
+
+    def evaluate(self, golden_file: Path) -> dict[str, float]:
+        """Retrieval quality on the golden questions: hit rate, MRR and nDCG."""
         golden = json.loads(golden_file.read_text(encoding="utf-8"))
         store = self.store()
-        return load("m06_testing").retrieval_hit_rate(
-            golden, lambda q: [doc.page_content for doc in self.rag.retrieve(store, q, 3)]
-        )
+        testing = load("m06_testing")
+
+        def retrieve(question: str) -> list[str]:
+            return [doc.page_content for doc in self.rag.retrieve(store, question, 3)]
+
+        return {
+            "hit_rate": testing.retrieval_hit_rate(golden, retrieve),
+            "mrr": testing.mean_reciprocal_rank(golden, retrieve),
+            "ndcg": testing.ndcg(golden, retrieve),
+        }
+
+    def judge(self, question: str) -> tuple[str, object]:
+        """Answer the question, then have the model grade its own answer."""
+        answer, context = self.answer_text(question)
+        verdict = load("m06_testing").judge_answer(self.llm(), question, answer, context)
+        return answer, verdict
 
     def build(self, limit: int) -> Path:
         """Assemble everything and leave the results in the output/ folder."""
@@ -125,7 +151,7 @@ class Assistant:
         print("2/4 🗂️  Indexing the spec...")
         self.build_index()
         print("3/4 🎯 Measuring retrieval...")
-        rate = self.evaluate(GOLDEN) if self.spec.resolve() == SAMPLE_SPEC.resolve() else None
+        scores = self.evaluate(GOLDEN) if self.spec.resolve() == SAMPLE_SPEC.resolve() else None
         ids = list(self.requirements())
         ids = ids[:limit] if limit > 0 else ids
         print(f"4/4 🧪 Drafting test cases for {len(ids)} requirement(s)...")
@@ -135,7 +161,14 @@ class Assistant:
             status = "✅ passed" if not problems else "⚠️ " + "; ".join(problems)
             rows.append(f"| {rid} | {len(suite.cases)} | {status} |")
             print(f"    {rid}: {len(suite.cases)} cases, {len(problems)} problem(s)")
-        hit_rate = f"{rate:.0%}" if rate is not None else "not measured (custom spec)"
+        if scores is not None:
+            retrieval_lines = [
+                f"- Retrieval hit rate (top 3): {scores['hit_rate']:.0%}",
+                f"- Mean reciprocal rank (MRR): {scores['mrr']:.2f}",
+                f"- nDCG: {scores['ndcg']:.2f}",
+            ]
+        else:
+            retrieval_lines = ["- Retrieval: not measured (custom spec, no golden questions)"]
         report = OUTPUT / "build-report.md"
         report.write_text(
             "\n".join(
@@ -145,7 +178,7 @@ class Assistant:
                     f"- Spec: `{self.spec.name}`",
                     f"- Chat model: `{self.settings.chat_model}`",
                     f"- Embedding model: `{self.settings.embed_model}`",
-                    f"- Retrieval hit rate (top 3): {hit_rate}",
+                    *retrieval_lines,
                     "",
                     "| Requirement | Cases | Checks |",
                     "|---|---|---|",
@@ -197,6 +230,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("index", help="rebuild the search index")
     for name, text in (("ask", "answer a question about the spec"), ("agent", "answer using tools")):
         commands.add_parser(name, help=text).add_argument("question")
+    commands.add_parser("judge", help="answer, then grade that answer with the model").add_argument("question")
     commands.add_parser("tests", help="draft test cases").add_argument("requirement_id")
     evaluate = commands.add_parser("eval", help="retrieval hit rate on the golden questions")
     evaluate.add_argument("--golden", type=Path, default=GOLDEN)
@@ -218,12 +252,21 @@ def main(argv: list[str] | None = None) -> None:
         assistant.ask(args.question)
     elif args.command == "agent":
         print(assistant.agent(args.question))
+    elif args.command == "judge":
+        answer, verdict = assistant.judge(args.question)
+        print(f"💬 {answer}\n")
+        print(f"⚖️  score {verdict.score}/5 | grounded: {verdict.grounded} | relevant: {verdict.relevant}")
+        print(f"   {verdict.reason}")
     elif args.command == "tests":
         suite, problems = assistant.draft_tests(args.requirement_id)
         print(f"✅ {len(suite.cases)} test cases saved in {OUTPUT}")
         for problem in problems:
             print(f"⚠️  {problem}")
     elif args.command == "eval":
-        print(f"🎯 Retrieval hit rate (top 3): {assistant.evaluate(args.golden):.0%}")
+        scores = assistant.evaluate(args.golden)
+        print("🎯 Retrieval quality:")
+        print(f"   Hit rate (top 3): {scores['hit_rate']:.0%}")
+        print(f"   MRR:              {scores['mrr']:.2f}")
+        print(f"   nDCG:             {scores['ndcg']:.2f}")
     else:
         assistant.chat()

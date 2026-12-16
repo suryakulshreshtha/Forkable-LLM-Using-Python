@@ -11,7 +11,7 @@
 | 3 🔗 | Drafting test cases |
 | 4 🔎 | Indexing and retrieval |
 | 5 🤖 | The `agent` command |
-| 6 ✅ | Gap checks, number warnings, hit rate |
+| 6 ✅ | Gap checks, number warnings, retrieval metrics, the LLM judge |
 
 ## ▶️ Build it
 
@@ -21,11 +21,19 @@ python run.py build --mine      # your exercise code
 python run.py build --limit 0   # every requirement (slower)
 ```
 
+## 🔎 Explore it
+
+```bash
+python run.py capstone ask "How many attachments can a ticket have?"
+python run.py capstone eval                      # hit rate, MRR, nDCG
+python run.py capstone judge "When does a reset link expire?"
+```
+
 ## 📤 What you get in `output/`
 
 | File | Contents |
 |---|---|
-| `build-report.md` | Models used, hit rate, checks per requirement |
+| `build-report.md` | Models used, retrieval metrics (hit rate, MRR, nDCG), checks per requirement |
 | `test_cases_REQ-001.md` | Test cases for people |
 | `test_cases_REQ-001.json` | The same, for tools |
 | `index-*.json` | The search index |

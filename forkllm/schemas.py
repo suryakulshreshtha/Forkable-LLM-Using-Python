@@ -21,3 +21,12 @@ class TestSuite(BaseModel):
 
     requirement_id: str
     cases: list[TestCase]
+
+
+class Judgement(BaseModel):
+    """An LLM-as-judge verdict on one answer (see module 6)."""
+
+    grounded: bool = Field(description="True only if the answer is fully supported by the context")
+    relevant: bool = Field(description="True if the answer actually addresses the question")
+    score: int = Field(ge=1, le=5, description="Overall quality, 1 (poor) to 5 (excellent)")
+    reason: str = Field(description="One sentence explaining the score")

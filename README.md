@@ -18,6 +18,7 @@
 | 🚑 Fix a problem | [docs/06-troubleshooting.md](docs/06-troubleshooting.md) |
 | 📖 Look up a term | [docs/07-glossary.md](docs/07-glossary.md) |
 | 🍴 Fork and make it yours | [docs/08-forking-guide.md](docs/08-forking-guide.md) |
+| 🗺️ See how it maps to the course | [docs/09-course-map.md](docs/09-course-map.md) |
 
 ---
 

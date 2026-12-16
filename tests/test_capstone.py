@@ -43,6 +43,25 @@ def test_agent_command(fake, capsys):
     assert "7 days" in capsys.readouterr().out
 
 
+def test_eval_reports_three_metrics(fake, capsys):
+    app.main(["eval"])
+    printed = capsys.readouterr().out
+    for label in ("Hit rate", "MRR", "nDCG"):
+        assert label in printed
+
+
+def test_judge_command_grades_the_answer(fake, capsys):
+    import json
+
+    # judge makes two calls: first the answer, then the graded verdict.
+    fake.scripted.append({"content": "The link expires after 30 minutes."})
+    fake.scripted.append(
+        {"content": json.dumps({"grounded": True, "relevant": True, "score": 4, "reason": "ok"})}
+    )
+    app.main(["judge", "When does a password reset link expire?"])
+    assert "score 4/5" in capsys.readouterr().out
+
+
 def test_your_own_spec(fake, tmp_path):
     spec = tmp_path / "mine.md"
     spec.write_text("## REQ-010 Export\nA user can export 100 rows.\n", encoding="utf-8")

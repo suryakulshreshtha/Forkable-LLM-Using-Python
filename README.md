@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="docs/assets/social-card.svg" alt="Forkable-LLM-Using-Python — build private, local LLM applications with Python and Ollama" width="820">
+</p>
+
+<p align="center">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.12%2B-blue">
+  <img alt="Runs locally" src="https://img.shields.io/badge/runs-locally-brightgreen">
+  <img alt="Models" src="https://img.shields.io/badge/models-non--Chinese-8A2BE2">
+</p>
+
 # 🍴 Forkable-LLM-Using-Python
 
 **Learn to build private, local LLM applications with Python and Ollama, then build a real one.**

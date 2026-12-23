@@ -88,7 +88,8 @@ def doctor() -> int:
     try:
         settings = load_settings()
         preflight(settings)
-        report(True, f"Ollama running with {settings.chat_model} and {settings.embed_model}")
+        judge = f" (judge: {settings.judge_model})" if settings.judge_model != settings.chat_model else ""
+        report(True, f"Ollama running with {settings.chat_model} and {settings.embed_model}{judge}")
     except (SetupError, ModelNotAllowed, ValueError) as exc:
         report(False, "Ollama and models")
         print(exc)

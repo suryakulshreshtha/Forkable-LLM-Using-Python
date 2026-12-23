@@ -60,6 +60,28 @@ def test_judge_command_grades_the_answer(fake, capsys):
     )
     app.main(["judge", "When does a password reset link expire?"])
     assert "score 4/5" in capsys.readouterr().out
+    # With no FORKLLM_JUDGE_MODEL, the chat model grades its own answer.
+    assert [body["model"] for body in fake.sent("/api/chat")] == ["ministral-3:3b", "ministral-3:3b"]
+
+
+def test_judge_model_grades_while_the_chat_model_answers(fake, monkeypatch, capsys):
+    fake.models.append("gemma4:e4b")
+    monkeypatch.setenv("FORKLLM_JUDGE_MODEL", "gemma4:e4b")
+    fake.scripted.append({"content": "The link expires after 30 minutes."})
+    fake.scripted.append(
+        {"content": json.dumps({"grounded": True, "relevant": True, "score": 5, "reason": "ok"})}
+    )
+    app.main(["judge", "When does a password reset link expire?"])
+    assert [body["model"] for body in fake.sent("/api/chat")] == ["ministral-3:3b", "gemma4:e4b"]
+    printed = capsys.readouterr().out
+    assert "ministral-3:3b: The link expires" in printed
+    assert "judged by gemma4:e4b" in printed
+
+
+def test_a_judge_model_that_is_not_downloaded_is_reported(fake, monkeypatch):
+    monkeypatch.setenv("FORKLLM_JUDGE_MODEL", "gemma4:e4b")
+    with pytest.raises(SetupError, match="ollama pull gemma4:e4b"):
+        app.main(["judge", "When does a password reset link expire?"])
 
 
 def test_your_own_spec(fake, tmp_path):

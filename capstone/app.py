@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from langchain_core.vectorstores import InMemoryVectorStore
@@ -62,6 +63,10 @@ class Assistant:
 
     def llm(self) -> ChatOllama:
         return load("m03_langchain").make_llm(self.settings)
+
+    def judge_llm(self) -> ChatOllama:
+        """The grader. Keep FORKLLM_JUDGE_MODEL fixed to compare chat models fairly."""
+        return load("m03_langchain").make_llm(replace(self.settings, chat_model=self.settings.judge_model))
 
     # ----- commands ----------------------------------------------------
     def ask(self, question: str) -> str:
@@ -136,9 +141,9 @@ class Assistant:
         }
 
     def judge(self, question: str) -> tuple[str, object]:
-        """Answer the question, then have the model grade its own answer."""
+        """Answer with the chat model, then grade the answer with the judge model."""
         answer, context = self.answer_text(question)
-        verdict = load("m06_testing").judge_answer(self.llm(), question, answer, context)
+        verdict = load("m06_testing").judge_answer(self.judge_llm(), question, answer, context)
         return answer, verdict
 
     def build(self, limit: int) -> Path:
@@ -230,7 +235,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("index", help="rebuild the search index")
     for name, text in (("ask", "answer a question about the spec"), ("agent", "answer using tools")):
         commands.add_parser(name, help=text).add_argument("question")
-    commands.add_parser("judge", help="answer, then grade that answer with the model").add_argument("question")
+    commands.add_parser("judge", help="answer, then grade that answer with the judge model").add_argument("question")
     commands.add_parser("tests", help="draft test cases").add_argument("requirement_id")
     evaluate = commands.add_parser("eval", help="retrieval hit rate on the golden questions")
     evaluate.add_argument("--golden", type=Path, default=GOLDEN)
@@ -254,8 +259,9 @@ def main(argv: list[str] | None = None) -> None:
         print(assistant.agent(args.question))
     elif args.command == "judge":
         answer, verdict = assistant.judge(args.question)
-        print(f"💬 {answer}\n")
-        print(f"⚖️  score {verdict.score}/5 | grounded: {verdict.grounded} | relevant: {verdict.relevant}")
+        print(f"💬 {settings.chat_model}: {answer}\n")
+        print(f"⚖️  judged by {settings.judge_model}")
+        print(f"   score {verdict.score}/5 | grounded: {verdict.grounded} | relevant: {verdict.relevant}")
         print(f"   {verdict.reason}")
     elif args.command == "tests":
         suite, problems = assistant.draft_tests(args.requirement_id)

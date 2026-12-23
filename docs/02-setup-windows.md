@@ -129,7 +129,8 @@ python run.py build      # build the capstone
 | Variable | Default | Meaning |
 |---|---|---|
 | `FORKLLM_CHAT_MODEL` | `ministral-3:3b` | Any approved chat model |
-| `FORKLLM_EMBED_MODEL` | `embeddinggemma` | Embedding model |
+| `FORKLLM_EMBED_MODEL` | `embeddinggemma` | Embedding model; retrieval scores depend only on this |
+| `FORKLLM_JUDGE_MODEL` | same as `FORKLLM_CHAT_MODEL` | Approved chat model that grades answers in `capstone judge` |
 | `FORKLLM_HOST` | `http://127.0.0.1:11434` | Where Ollama listens |
 | `FORKLLM_NUM_CTX` | `8192` | Context window, in tokens |
 | `FORKLLM_TEMPERATURE` | `0.2` | Higher means more varied |

@@ -28,6 +28,25 @@ def test_wrong_kind_is_refused():
         load_settings({"FORKLLM_CHAT_MODEL": "embeddinggemma"})
 
 
+def test_judge_defaults_to_the_chat_model():
+    assert load_settings({}).judge_model == "ministral-3:3b"
+    assert load_settings({"FORKLLM_CHAT_MODEL": "gemma4:e2b"}).judge_model == "gemma4:e2b"
+
+
+def test_judge_and_embeddings_stay_fixed_while_the_chat_model_changes():
+    for chat in ("ministral-3:3b", "gemma4:e2b"):
+        settings = load_settings({"FORKLLM_CHAT_MODEL": chat, "FORKLLM_JUDGE_MODEL": "gemma4:e4b"})
+        assert (settings.chat_model, settings.judge_model, settings.embed_model) == (
+            chat, "gemma4:e4b", "embeddinggemma"
+        )
+
+
+@pytest.mark.parametrize("judge", ["embeddinggemma", "qwen3:8b", "gemma4:cloud"])
+def test_judge_must_be_an_approved_chat_model(judge):
+    with pytest.raises(ModelNotAllowed):
+        load_settings({"FORKLLM_JUDGE_MODEL": judge})
+
+
 def test_allowlist_is_consistent():
     assert {info.maker for info in APPROVED_MODELS.values()} == {"Mistral AI (France)", "Google (USA)"}
     assert all(base in APPROVED_MODELS for base in CUSTOM_MODELS.values())

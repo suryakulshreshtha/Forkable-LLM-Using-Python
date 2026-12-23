@@ -66,15 +66,18 @@ class Settings:
     embed_model: str
     num_ctx: int
     temperature: float
+    judge_model: str  # grades answers (module 6); the chat model unless you pick another
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Read FORKLLM_* environment variables, falling back to safe defaults."""
     env = os.environ if env is None else env
+    chat_model = require_approved(env.get("FORKLLM_CHAT_MODEL", DEFAULT_CHAT_MODEL), "chat")
     return Settings(
         host=env.get("FORKLLM_HOST", DEFAULT_HOST).rstrip("/"),
-        chat_model=require_approved(env.get("FORKLLM_CHAT_MODEL", DEFAULT_CHAT_MODEL), "chat"),
+        chat_model=chat_model,
         embed_model=require_approved(env.get("FORKLLM_EMBED_MODEL", DEFAULT_EMBED_MODEL), "embedding"),
         num_ctx=int(env.get("FORKLLM_NUM_CTX", "8192")),
         temperature=float(env.get("FORKLLM_TEMPERATURE", "0.2")),
+        judge_model=require_approved(env.get("FORKLLM_JUDGE_MODEL", chat_model), "chat"),
     )

@@ -45,7 +45,8 @@ def run_checks() -> list[tuple[str, str, str, float]]:
 
     def models() -> str:
         preflight(settings, client)
-        return f"{settings.chat_model} + {settings.embed_model}"
+        judge = f", judge {settings.judge_model}" if settings.judge_model != settings.chat_model else ""
+        return f"{settings.chat_model} + {settings.embed_model}{judge}"
 
     def not_empty(text: str) -> str:
         if not text.strip():

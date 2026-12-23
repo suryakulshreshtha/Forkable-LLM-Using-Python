@@ -1,0 +1,17 @@
+# Coverage settings for CI, which runs `python run.py test` with
+# PYTEST_ADDOPTS="--cov --cov-report=term" (see .github/workflows/tests.yml).
+[run]
+source =
+    forkllm
+    modules
+    capstone
+# Your exercise.py files are your own work, so they never count.
+omit =
+    modules/*/exercise.py
+
+[report]
+show_missing = True
+# 86.2% when coverage was first measured (Linux, Python 3.13). The floor sits one
+# point below that so a platform difference can't fail the build, while a real drop
+# does. Raise it as tests are added; never lower it to turn a red build green.
+fail_under = 85

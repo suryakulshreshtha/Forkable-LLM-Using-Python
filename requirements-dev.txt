@@ -1,0 +1,6 @@
+# Only for checking the repo the way CI does; the course itself needs requirements.txt.
+# CI installs this to lint everything except your exercise.py files, and to
+# measure test coverage.
+# Dependabot keeps the pins current.
+pytest-cov==7.1.0
+ruff==0.17.8

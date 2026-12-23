@@ -61,7 +61,7 @@ def pick_tool(question: str, tool_names: list[str]) -> dict:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: "FakeOllama"
+    server: FakeOllama
 
     def log_message(self, *args) -> None:  # keep test output quiet
         pass
@@ -162,7 +162,7 @@ class FakeOllama(ThreadingHTTPServer):
     def sent(self, path: str) -> list[dict]:
         return [body for seen, body in self.requests if seen == path]
 
-    def __enter__(self) -> "FakeOllama":
+    def __enter__(self) -> FakeOllama:
         self._thread.start()
         return self
 

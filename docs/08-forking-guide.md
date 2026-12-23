@@ -51,6 +51,7 @@ git push -u origin main
 | Check | How |
 |---|---|
 | Tests pass | `python run.py test` |
+| Lint passes | `pip install -r requirements-dev.txt`, then `ruff check .` |
 | Real model works | `python run.py verify` |
 | No private documents | `git status` and look at every file |
 | No secrets | No `.env` files or keys |
@@ -59,4 +60,4 @@ git push -u origin main
 
 ## 🤖 Continuous integration
 
-`.github/workflows/tests.yml` runs the tests on Ubuntu, macOS and Windows when you push to GitHub. It needs no model. It has not run yet, so check the first result.
+`.github/workflows/tests.yml` runs the tests on Ubuntu, macOS and Windows when you push to GitHub, and lints the code with ruff (your `exercise.py` files are left out). It needs no model.

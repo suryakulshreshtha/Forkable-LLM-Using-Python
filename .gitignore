@@ -6,3 +6,8 @@ output/
 .env
 .DS_Store
 Thumbs.db
+
+# Coverage data from CI-style test runs
+.coverage
+.coverage.*
+htmlcov/

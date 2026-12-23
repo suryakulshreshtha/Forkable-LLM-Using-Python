@@ -7,17 +7,47 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.13"]
+        # The oldest Python the course supports (README: 3.12+), on one OS.
+        include:
+          - os: ubuntu-latest
+            python: "3.12"
+    name: Tests on ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Tests on the solutions, with coverage (floor in .coveragerc)
+        env:
+          PYTEST_ADDOPTS: --cov --cov-report=term
+        run: python run.py test
+
+  lint:
+    # Everything except your exercise.py files, which ruff.toml excludes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -r requirements.txt
-      - run: python run.py test
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check --output-format=github .

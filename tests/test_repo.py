@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from forkllm.config import APPROVED_MODELS, CUSTOM_MODELS, ModelNotAllowed, load_settings, require_approved
+from forkllm.config import (
+    APPROVED_MODELS,
+    CUSTOM_MODELS,
+    ModelNotAllowed,
+    load_settings,
+    require_approved,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = [p for p in ROOT.rglob("*.md") if not {".venv", "output", ".pytest_cache"} & set(p.parts)]

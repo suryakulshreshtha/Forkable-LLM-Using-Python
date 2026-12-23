@@ -47,11 +47,15 @@ def test_hit_rate(part):
 def test_mrr_and_ndcg_reward_higher_ranks(part):
     golden = [{"question": "a", "requirement": "REQ-001"}, {"question": "b", "requirement": "REQ-002"}]
     # REQ-001 is second for "a"; REQ-002 is never retrieved for "b".
-    retrieve = lambda q: ["REQ-009 x", "REQ-001 y"] if q == "a" else ["REQ-003 z"]
+    def retrieve(q):
+        return ["REQ-009 x", "REQ-001 y"] if q == "a" else ["REQ-003 z"]
+
     assert part.mean_reciprocal_rank(golden, retrieve) == pytest.approx((0.5 + 0.0) / 2)
     assert part.ndcg(golden, retrieve) == pytest.approx((1 / math.log2(3) + 0.0) / 2)
     # A perfect top-1 result scores 1.0 on both.
-    perfect = lambda q: [f"{item['requirement']} text" for item in golden if item["question"] == q]
+    def perfect(q):
+        return [f"{item['requirement']} text" for item in golden if item["question"] == q]
+
     assert part.mean_reciprocal_rank(golden, perfect) == 1.0
     assert part.ndcg(golden, perfect) == 1.0
     for metric in (part.mean_reciprocal_rank, part.ndcg):

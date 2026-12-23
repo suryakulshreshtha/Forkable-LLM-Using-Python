@@ -26,7 +26,9 @@ RULES = (
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     """1.0 means same direction, 0.0 means unrelated."""
-    dot = sum(x * y for x, y in zip(a, b))
+    # strict=True: vectors from two different embedding models have different lengths,
+    # and comparing them is a bug worth an error, not a quietly wrong score.
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     size = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
     return dot / size if size else 0.0
 

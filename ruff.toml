@@ -1,0 +1,14 @@
+# Lint settings for the solutions, the forkllm package, the capstone and the tests.
+# CI runs `ruff check .` with the ruff version pinned in requirements-dev.txt.
+target-version = "py312"  # the oldest Python this course supports
+
+# exercise.py files are where you write your own code, so the lint gate never
+# judges them (their starter imports are there for you to use).
+extend-exclude = ["modules/*/exercise.py"]
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = [
+  "E501",    # long lines: some prompts and explanations read better unwrapped
+  "SIM905",  # a word list split from one string reads better than quoted words
+]

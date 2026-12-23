@@ -54,9 +54,48 @@ A perfect top-1 result scores 1.0 on all three; a right answer buried lower pull
 
 ### ⚖️ LLM as a judge
 
-A second model can grade an answer against the context it was given. `judge_answer` returns a typed [`Judgement`](../../forkllm/schemas.py) (grounded, relevant, score 1–5, reason), using the same structured-output trick as [module 3](../m03_langchain/README.md). Try it with `python run.py capstone judge "..."`.
+A model can grade an answer against the context it was given. `judge_answer` returns a typed [`Judgement`](../../forkllm/schemas.py) (grounded, relevant, score 1–5, reason), using the same structured-output trick as [module 3](../m03_langchain/README.md). Try it with `python run.py capstone judge "..."`.
+
+By default the judge is your chat model, so it grades its own answers. Set `FORKLLM_JUDGE_MODEL` to any approved chat model to use a different grader.
 
 ⚠️ The judge is a model too, so its score is a signal, not proof. Spot-check it against human review.
+
+### 🔀 Comparing chat models fairly
+
+Retrieval and generation are scored separately, so you can tell which one let you down.
+
+| Score | Depends on | Changes when you swap `FORKLLM_CHAT_MODEL`? |
+|---|---|---|
+| 🔎 Hit rate, MRR, nDCG (`capstone eval`) | `FORKLLM_EMBED_MODEL`, chunking and the golden set | No |
+| ⚖️ Judge verdict (`capstone judge`) | The chat model that answers **and** the judge model that grades | Yes |
+
+To compare, say, Ministral with Gemma:
+
+1. Keep `FORKLLM_EMBED_MODEL` as it is, so both models are handed the same retrieved chunks. `eval` then gives both the same scores, which shows retrieval is not the difference.
+2. Pin the grader with `FORKLLM_JUDGE_MODEL`, so both answers are marked by the same judge.
+3. Change only `FORKLLM_CHAT_MODEL`, and run `capstone judge` on the same questions with each model.
+
+The example judge, `gemma4:e4b`, suits machines with 16 GB of RAM; on smaller ones pick any approved chat model. Download it first with `ollama pull gemma4:e4b`.
+
+macOS:
+
+```bash
+export FORKLLM_JUDGE_MODEL=gemma4:e4b
+FORKLLM_CHAT_MODEL=ministral-3:3b python run.py capstone judge "When does a password reset link expire?"
+FORKLLM_CHAT_MODEL=gemma4:e2b python run.py capstone judge "When does a password reset link expire?"
+```
+
+Windows (PowerShell):
+
+```powershell
+$env:FORKLLM_JUDGE_MODEL = "gemma4:e4b"
+$env:FORKLLM_CHAT_MODEL = "ministral-3:3b"; python run.py capstone judge "When does a password reset link expire?"
+$env:FORKLLM_CHAT_MODEL = "gemma4:e2b"; python run.py capstone judge "When does a password reset link expire?"
+```
+
+Changing the embedding model changes every vector, so the index must be rebuilt. The capstone names its saved index after the embedding model, so it builds a fresh one for you; a store you build yourself in [module 4](../m04_rag/README.md) must be rebuilt by hand. This repo approves one embedding model, `embeddinggemma`; to try another, add it to the [allowlist](../../docs/05-model-policy.md) first.
+
+⚠️ A judge may favour answers from its own model family, so spot-check a few verdicts yourself.
 
 ### 🧪 The stand-in server
 
@@ -86,6 +125,7 @@ python run.py capstone judge "When does a password reset link expire?"
 | Only testing with mocks | Also run `verify` against the real model |
 | Running a live check once | Run several times and track the pass rate |
 | Upgrading a model without re-measuring | Re-run `verify` and `eval` |
+| Comparing chat models that were graded by different judges | Pin `FORKLLM_JUDGE_MODEL` before comparing |
 
 ## 📝 Quiz
 
@@ -102,7 +142,10 @@ python run.py capstone judge "When does a password reset link expire?"
 <details><summary>Answer</summary>The right chunk is being retrieved, but often not first. Re-ranking or better chunking would help.</details>
 
 **5. Why not trust the LLM judge's score on its own?**
-<details><summary>Answer</summary>The judge is another model and can be wrong. Use it as a signal and confirm with human review.</details>
+<details><summary>Answer</summary>The judge is a model too (by default the same one that wrote the answer), so it can be wrong. Use it as a signal and confirm with human review.</details>
+
+**6. Ministral and Gemma get the same MRR, but Gemma's answers score lower with the judge. Where is the problem?**
+<details><summary>Answer</summary>In generation, not retrieval: with the same embedding model both were given the same chunks. That only holds if the same judge model graded both, so pin <code>FORKLLM_JUDGE_MODEL</code>.</details>
 
 ## 🎤 Interview prompts
 

@@ -85,7 +85,7 @@ python run.py demo 4 "How many attachments can a ticket have?"
 
 | Pitfall | Fix |
 |---|---|
-| Changing the embedding model without re-indexing | Vectors from different models cannot be compared |
+| Changing the embedding model without re-indexing | Rebuild the store: vectors from different models cannot be compared (the capstone rebuilds its index for you) |
 | Trusting an answer because it lists sources | Sources show what was retrieved, not that the answer used it correctly |
 | PDF with no extractable text | Run OCR first |
 

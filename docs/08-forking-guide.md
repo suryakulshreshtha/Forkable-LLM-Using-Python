@@ -9,6 +9,7 @@
 | Use your own document | `python run.py capstone --spec path/to/file.md ask "..."` |
 | Give the assistant a new role | `SYSTEM_PROMPT` in module 1 |
 | Swap the model | `FORKLLM_CHAT_MODEL`, or the [allowlist](05-model-policy.md) |
+| Compare chat models fairly | Keep `FORKLLM_EMBED_MODEL`, pin `FORKLLM_JUDGE_MODEL` ([how](../modules/m06_testing/README.md#-comparing-chat-models-fairly)) |
 | Change how text is split | `chunk_size` and `overlap` in module 4 |
 | Add a tool | A new function with a docstring in `make_tools` (module 5) |
 | Change the test-case shape | `forkllm/schemas.py` |
